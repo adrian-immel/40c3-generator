@@ -17,6 +17,9 @@ def minify(code, loader):
 # --- assets (SVG) ---
 assets = {}
 for p in sorted((sg/"Assets").rglob("*.svg")):
+    rel = str(p.relative_to(sg/"Assets")).replace("\\","/")
+    # the app recolors the A versions of the logos itself: the other color files are not needed
+    if rel.startswith("Logos/") and rel not in ("Logos/40C3_Logo_A.svg","Logos/40C3_LogoText_A.svg"): continue
     t = re.sub(r"<\?xml[^>]*>\s*", "", p.read_text(encoding="utf-8")).strip()
     t = re.sub(r">\s+<", "><", t)
     assets[str(p.relative_to(sg/"Assets")).replace("\\","/")] = t
@@ -45,9 +48,10 @@ ver = hashlib.sha256((css+js+g).encode()).hexdigest()[:10]
 (out/"assets"/"gifenc.js").write_text(g, encoding="utf-8")
 (out/"index.html").write_text((src/"index.html").read_text(encoding="utf-8").replace("__V__", ver), encoding="utf-8")
 
-# --- favicon: official cube in key color 0 ---
-logo = (sg/"Assets/Logos/40C3_Logo_A.svg").read_text(encoding="utf-8")
-logo = re.sub(r"<\?xml[^>]*>\s*", "", logo).replace("#ebedf0", "#75b44b")
+# --- favicon: the official cube in key color 0 ---
+logo = (sg/"Assets/Logos/40C3_Logo_0.svg").read_text(encoding="utf-8")
+logo = re.sub(r"<\?xml[^>]*>\s*", "", logo)
+logo = re.sub(r"<!--.*?-->", "", logo, flags=re.S)
 (out/"favicon.svg").write_text(logo, encoding="utf-8")
 
 # --- static files ---

@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>40C3 Visual Generator · Model Citizens</title>
 <meta name="description" content="Make 40C3 “Model Citizens” visuals in your browser: talk cards, announcements, posters, quotes, badges and cube logos, exported as PNG, JPG, GIF or video. Nothing leaves your computer.">
-<meta name="theme-color" content="#001300">
+<meta name="theme-color" content="#031202">
 <meta name="color-scheme" content="dark">
 <meta property="og:type" content="website">
 <meta property="og:title" content="40C3 Visual Generator">
@@ -15,7 +15,7 @@
 <link rel="icon" href="favicon.svg" type="image/svg+xml">
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
 <link rel="manifest" href="site.webmanifest">
-<link rel="stylesheet" href="assets/app.css?v=6679bdd024">
+<link rel="stylesheet" href="assets/app.css?v=6594d05dff">
 </head>
 <body>
 <a class="skip" href="#cv">Skip to preview</a>
@@ -74,6 +74,7 @@
         <option value="custom">Custom size…</option>
       </select></div>
     </div>
+    <div class="hint" id="printHint" hidden>Printing? Screens show sRGB. The guide's CMYK values (PSO Coated V3) appear when you point at a color in Style › Colors › Your own mix.</div>
     <div class="row" id="customSize" hidden>
       <div><label for="cw">Width (px)</label><input autocomplete="off" type="number" id="cw" value="1600" min="100" max="6000"></div>
       <div><label for="ch">Height (px)</label><input autocomplete="off" type="number" id="ch" value="900" min="100" max="6000"></div>
@@ -115,15 +116,11 @@ CITIZENS</textarea>
       </div>
       <label for="lgGap">Gap between blocks</label><input autocomplete="off" type="range" id="lgGap" min="0" max="80" value="40">
       <div class="row">
-        <div><label for="lgColSrc">Logo colors</label><select autocomplete="off" id="lgColSrc"><option value="ink">Palette: text color</option><option value="acc">Palette: accent cube</option><option value="custom">Custom colors</option></select></div>
+        <div><label for="lgColSrc">Logo colors</label><select autocomplete="off" id="lgColSrc"><option value="ink">Palette: text color</option><option value="acc">Palette: accent cube</option></select></div>
         <div><label for="lgSize">“Fit to logo” height</label><select autocomplete="off" id="lgSize"><option value="256">256 px</option><option value="512">512 px</option><option value="1024" selected>1024 px</option><option value="2048">2048 px</option><option value="4096">4096 px</option></select></div>
       </div>
-      <div class="colors" id="lgCustom">
-        <label>Cube <input autocomplete="off" type="color" id="lgCol" value="#ebedf0"></label>
-        <label>Caption <input autocomplete="off" type="color" id="lgCapCol" value="#ebedf0"></label>
-      </div>
     </details>
-    <div class="hint">Want this cube on a poster too? In Style › Logo, choose “My cube logo”.</div>
+    <div class="hint">This is your own cube in the 40C3 style, not the official logo: use it for your team, assembly or project. Colors come from Style › Colors. Want it on a poster too? In Style › Logo, choose “My cube logo”.</div>
   </section>
 
   <section class="blk" id="secText"><h2>Text</h2>
@@ -153,19 +150,26 @@ CITIZENS</textarea>
   <!-- ============ 2 · STYLE ============ -->
   <div class="tabpanel" id="tab-style" role="tabpanel" aria-labelledby="tabBtn-style" hidden>
   <section class="blk" id="secColors"><h2>Colors</h2>
+    <div class="sub">Examples from the style guide</div>
     <div class="swatches" id="themes"></div>
-    <div class="hint">The first 8 palettes come from the official style guide.</div>
-    <details class="more"><summary>Custom colors</summary>
-      <div class="colors">
-        <label>Background <input autocomplete="off" type="color" id="cBg"></label>
-        <label>Text <input autocomplete="off" type="color" id="cInk"></label>
-        <label>Accent <input autocomplete="off" type="color" id="cAcc"></label>
+    <div class="sub">Tricolore: A + B + one color</div>
+    <div class="tri">
+      <div class="seg mini" id="triBase" role="group" aria-label="Base">
+        <button type="button" data-v="dark" title="Background B, text A">Dark</button>
+        <button type="button" data-v="light" title="Background A, text B">Light</button>
       </div>
+      <div class="chips-col" id="triAcc" role="group" aria-label="Accent color"></div>
+    </div>
+    <details class="more" id="mixBox"><summary>Your own mix</summary>
+      <div class="mix" id="mix"></div>
+      <div class="colors"><label>Your color [?] <input autocomplete="off" type="color" id="cFree" value="#e6efff"></label></div>
+      <div class="hint">The guide allows one color of your choice [?] next to its own colors. Pick it here, then click [?] in a row above.</div>
       <div class="row" style="margin-top:8px">
-        <button type="button" class="btn sm" id="swapCol">Swap bg / text</button>
+        <button type="button" class="btn sm" id="swapCol">Swap background / text</button>
         <button type="button" class="btn sm" id="randCol">Random mix</button>
       </div>
     </details>
+    <div class="contrast" id="contrast" aria-live="polite"></div>
   </section>
 
   <details class="sec" id="secLogo"><summary>Logo</summary>
@@ -176,23 +180,23 @@ CITIZENS</textarea>
         <select autocomplete="off" id="logoCol"><option value="ink">Text color</option><option value="acc">Accent color</option></select></div>
     </div>
     <label for="lsize">Size</label><input autocomplete="off" type="range" id="lsize" min="50" max="170" value="100">
+    <div class="hint">The official logo is never redrawn: only its color changes, and only to a color of the palette (as on the guide's Logos page).</div>
     <div class="hint" id="lgCustomHint" hidden>Design your cube with the <button type="button" class="link" id="goLogoTpl">Logo template</button>, then come back.</div>
   </details>
 
   <details class="sec" id="secType"><summary>Typography</summary>
+    <div class="hint" style="margin-top:0">As in the style guide: titles in Jersey 10, subtitles in Hack Bold underlined, text in Hack Regular.</div>
     <div class="row">
-      <div><label for="tfont">Title font</label>
-        <select autocomplete="off" id="tfont"><option value="jersey">Jersey 10 (pixel)</option><option value="hackb">Hack Bold</option><option value="hack">Hack Regular</option></select></div>
       <div><label for="align">Alignment</label>
         <select autocomplete="off" id="align"><option value="left">Left</option><option value="center">Center</option></select></div>
+      <div></div>
     </div>
     <div class="checks">
       <label class="check"><input autocomplete="off" type="checkbox" id="caps"> TITLE IN CAPS</label>
       <label class="check"><input autocomplete="off" type="checkbox" id="underline" checked> Underline subtitle</label>
     </div>
     <label for="tsize">Title size</label><input autocomplete="off" type="range" id="tsize" min="30" max="130" value="100">
-    <label for="tspace">Title letter spacing</label><input autocomplete="off" type="range" id="tspace" min="-6" max="30" value="0">
-    <label for="bsize">Body size</label><input autocomplete="off" type="range" id="bsize" min="50" max="160" value="100">
+    <label for="bsize">Text size</label><input autocomplete="off" type="range" id="bsize" min="50" max="160" value="100">
   </details>
 
 
@@ -223,10 +227,10 @@ CITIZENS</textarea>
       <div><label for="dsize">Size</label><input autocomplete="off" type="range" id="dsize" min="50" max="150" value="100"></div>
     </div>
     <div class="row">
-      <div><label for="dframe">Frames</label>
-        <select autocomplete="off" id="dframe"><option value="auto">Like the template</option><option value="all">Frame every icon</option><option value="none">No frames</option></select></div>
+      <div><label for="dframe">Boxes</label>
+        <select autocomplete="off" id="dframe"><option value="auto">Like the template</option><option value="all">Boxed: every icon</option><option value="none">No boxes</option></select></div>
       <div><label for="dtint">Coloring</label>
-        <select autocomplete="off" id="dtint"><option value="auto">Two-tone (auto)</option><option value="acc">Accent only</option><option value="ink">Text color only</option></select></div>
+        <select autocomplete="off" id="dtint"><option value="auto">Tricolore (as drawn)</option><option value="acc">One tone: accent</option><option value="ink">One tone: text color</option></select></div>
     </div>
   </section>
   <section class="blk"><h2>Add icons</h2>
@@ -266,7 +270,7 @@ CITIZENS</textarea>
     <button type="button" class="link" id="saveJson">Save my settings to a file</button> ·
     <button type="button" class="link" id="loadJsonBtn">Load a settings file</button>
     <input autocomplete="off" type="file" id="loadJson" accept=".json,application/json" hidden>
-    <p class="credits">Unofficial fan tool. 40C3 style guide, logos and assets by the 40C3 design team. Fonts: Jersey 10 (OFL), Hack (MIT). Everything runs in your browser; nothing is uploaded. Your work is saved automatically in this browser.</p>
+    <p class="credits">Unofficial fan tool, following the 40C3 style guide v4 (CC0) by the 40C3 design team: <a class="link" href="https://events.ccc.de/congress/2026/infos/styleguide/" target="_blank" rel="noopener">style guide &amp; assets</a>. Fonts: Jersey 10 (OFL), Hack (MIT + Bitstream Vera license). Everything runs in your browser; nothing is uploaded. Your work is saved automatically in this browser.</p>
   </div>
 </aside>
 
@@ -298,7 +302,7 @@ CITIZENS</textarea>
 </main>
 <div id="toast" class="toast" role="status" aria-live="polite" hidden></div>
 <noscript><p style="padding:20px">This generator needs JavaScript.</p></noscript>
-<script src="assets/gifenc.js?v=6679bdd024" defer></script>
-<script src="assets/app.js?v=6679bdd024" defer></script>
+<script src="assets/gifenc.js?v=6594d05dff" defer></script>
+<script src="assets/app.js?v=6594d05dff" defer></script>
 </body>
 </html>

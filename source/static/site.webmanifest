@@ -4,8 +4,8 @@
   "description": "Make 40C3 “Model Citizens” visuals, logos, GIFs and videos in your browser.",
   "start_url": "./",
   "display": "standalone",
-  "background_color": "#001300",
-  "theme_color": "#001300",
+  "background_color": "#031202",
+  "theme_color": "#031202",
   "icons": [
     {"src": "favicon.svg", "sizes": "any", "type": "image/svg+xml"},
     {"src": "icon-512.png", "sizes": "512x512", "type": "image/png"},

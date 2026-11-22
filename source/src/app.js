@@ -1,24 +1,40 @@
 "use strict";
-/* ================= Palette & themes (40C3 style guide) ================= */
-const P = {c0:"#75b44b",c1:"#15ada3",c2:"#9fa4e8",c3:"#c892d6",c4:"#ee5da2",c5:"#ea6f82",c6:"#f88a30",c7:"#ffbc40",A:"#ebedf0",B:"#001300"};
+/* ================= Palette & themes (40C3 style guide v4, sRGB IEC61966-2.1) ================= */
+const P = {c0:"#75b54b",c1:"#13aea3",c2:"#999fcd",c3:"#b78fbf",c4:"#eb5d9d",c5:"#eb6f83",c6:"#f28931",c7:"#fab93e",
+           c8:"#7eae83",c9:"#3b5831",c10:"#b69d93",c11:"#584744",A:"#dfeed5",B:"#031202"};
+/* the 14 official colors, in the guide's order, with their CMYK (ICC PSO Coated V3) values */
+const PALETTE = [
+  ["0","c0","62,0,93,0"],["1","c1","75,0,52,0"],["2","c2","42,33,0,0"],["3","c3","24,49,0,0"],
+  ["4","c4","0,74,13,0"],["5","c5","5,66,45,0"],["6","c6","0,52,92,0"],["7","c7","1,27,87,0"],
+  ["8","c8","61,13,60,1"],["9","c9","75,41,79,38"],["10","c10","27,41,27,4"],["11","c11","53,66,49,43"],
+  ["A","A","12,0,20,0"],["B","B","80,45,100,95"],
+].map(([n,k,cmyk])=>({n,hex:P[k],cmyk}));
+const isOfficial = h => PALETTE.some(p=>p.hex===String(h).toLowerCase());
+const colorName = h => { const p=PALETTE.find(p=>p.hex===String(h).toLowerCase()); return p ? "Color "+p.n : "Your color [?]"; };
+/* Color examples shown in the style guide (pages 3, 5–9). "Bright" uses the guide's own pale blue [?]. */
 const THEMES = [
-  {name:"Classic",   bg:P.B,      ink:P.A, acc:P.c0},
-  {name:"Zero Days", bg:P.c4,     ink:P.A, acc:P.A},
-  {name:"Rabbit",    bg:P.c0,     ink:P.B, acc:P.B},
-  {name:"Bright",    bg:"#e3f4fb",ink:P.B, acc:P.c0},
-  {name:"Mate",      bg:"#523e3d",ink:P.c6,acc:P.c7},
-  {name:"Dangerous", bg:P.c7,     ink:P.B, acc:P.B},
-  {name:"Cuteness",  bg:P.c2,     ink:P.A, acc:P.A},
-  {name:"Terminal",  bg:P.B,      ink:P.c0,acc:P.c4},
-  {name:"Teal",      bg:P.c1,     ink:P.B, acc:P.A},
-  {name:"Lilac",     bg:P.B,      ink:P.c3,acc:P.c7},
-  {name:"Coral",     bg:P.c5,     ink:P.B, acc:P.A},
-  {name:"Paper",     bg:P.A,      ink:P.B, acc:P.c4},
+  {name:"Classic",    bg:P.B,      ink:P.A,  acc:P.c0, note:"Key colors 0, A, B"},
+  {name:"Zero Days",  bg:P.c4,     ink:P.A,  acc:P.A},
+  {name:"Rabbit",     bg:P.c0,     ink:P.B,  acc:P.B},
+  {name:"Bright",     bg:"#e6efff",ink:P.c1, acc:P.c1},
+  {name:"Mate",       bg:P.c11,    ink:P.c6, acc:P.c6},
+  {name:"Dangerous",  bg:P.c7,     ink:P.B,  acc:P.B},
+  {name:"Cuteness",   bg:P.c2,     ink:P.A,  acc:P.A},
+  {name:"Dark UI",    bg:P.B,      ink:P.A,  acc:P.c8},
+  {name:"Light UI",   bg:P.A,      ink:P.B,  acc:P.c9},
 ];
+/* colors of style guide v2 (until 2026-11-12) → v4, to migrate saved work */
+const OLD_HEX = {"#75b44b":P.c0,"#15ada3":P.c1,"#9fa4e8":P.c2,"#c892d6":P.c3,"#ee5da2":P.c4,"#ea6f82":P.c5,"#f88a30":P.c6,
+  "#ffbc40":P.c7,"#ebedf0":P.A,"#001300":P.B,"#e3f4fb":"#e6efff","#523e3d":P.c11};
+const migrateHex = h => OLD_HEX[String(h).toLowerCase()] || String(h).toLowerCase();
+const colOf = t => ({bg:t.bg, ink:t.ink, acc:t.acc});
+function themeIndexOf(c){ return THEMES.findIndex(t=>t.bg===c.bg&&t.ink===c.ink&&t.acc===c.acc); }
 
 /* ================= SVG recoloring ================= */
-const ROLE = {"#ebedf0":"ink","#e7edea":"ink","#fffbff":"ink","#75b44b":"acc","#6ab143":"acc","#75b24c":"acc",
-              "#001300":"bg","#000d00":"bg","#020308":"bg","#12110f":"bg"};
+/* asset colors (v2 and v4 exports) → role in the current palette */
+const ROLE = {"#ebedf0":"ink","#e7edea":"ink","#fffbff":"ink","#dfeed5":"ink",
+              "#75b44b":"acc","#6ab143":"acc","#75b24c":"acc","#75b54b":"acc",
+              "#001300":"bg","#000d00":"bg","#020308":"bg","#12110f":"bg","#031202":"bg"};
 function recolor(svg, col, mono){
   const found = new Set((svg.match(/#[0-9a-fA-F]{6}\b/g)||[]).map(s=>s.toLowerCase()));
   const known = [...found].filter(h=>ROLE[h]);
@@ -43,15 +59,15 @@ function ratioOf(name){ const {w,h}=svgSize(ASSETS[name]); return w/h; }
 const svgURL = (name,col,mono) => "data:image/svg+xml;charset=utf-8,"+encodeURIComponent(recolor(ASSETS[name],col,mono));
 /* ================= State ================= */
 const $ = id => document.getElementById(id);
-const state = {tpl:"talk", theme:0, col:{...THEMES[0]}, decos:[], fx:{}, userImgs:[], hidden:{}, offsets:{}};
+const state = {tpl:"talk", theme:0, col:colOf(THEMES[0]), freeCol:"#e6efff", decos:[], fx:{}, userImgs:[], hidden:{}, offsets:{}};
 const CATS = {"all":"All","Icons_Deco":"Icons","Boxes":"Boxes","Citizens":"Citizens","user":"Your images"};
 const allDecos = Object.keys(ASSETS).filter(k=>/^(Icons_Deco|Boxes|Citizens)\//.test(k));
 const patterns = Object.keys(ASSETS).filter(k=>k.startsWith("Patterns/"));
 const nice = k => k.split("/").pop().replace(/\.svg$/,"").replace(/^(Icon_|Box_|Pattern_?)/,"");
 const DEFAULT_DECOS = ["Icons_Deco/Chaosknoten.svg","Icons_Deco/Icon_Smiley.svg","Icons_Deco/Star.svg","Citizens/Adam.svg","Icons_Deco/Icon_Blinkenheart.svg","Icons_Deco/Icon_Cat.svg"];
-const FIELDS = ["format","cw","ch","kicker","title","subtitle","body","tag","tag2","footer","tfont","align","caps","underline","tsize","tspace","bsize",
+const FIELDS = ["format","cw","ch","kicker","title","subtitle","body","tag","tag2","footer","align","caps","underline","tsize","bsize",
   "logo","logoCol","lsize","pattern","texture","popac","pscale","frame","dcount","dsize","dtint","dframe","dur","fps","gscale",
-  "lgLeft","lgRight","lgFont","lgStyle","lgGap","lgEye","lgRays","lgCap","lgLayout","lgCapSize","lgColSrc","arrowDir","arrowStyle","lgCol","lgCapCol","lgTransp","lgSize"];
+  "lgLeft","lgRight","lgFont","lgStyle","lgGap","lgEye","lgRays","lgCap","lgLayout","lgCapSize","lgColSrc","arrowDir","arrowStyle","lgTransp","lgSize"];
 const DEFAULTS = {};
 function htmlDefault(e){
   if(e.type==="checkbox") return e.defaultChecked;
@@ -79,27 +95,18 @@ const shown = k => !state.hidden[k];
 /* ================= UI ================= */
 function buildUI(){
   FIELDS.forEach(id=>{ DEFAULTS[id]=htmlDefault($(id)); });
-  const th = $("themes");
-  THEMES.forEach((t,i)=>{
-    const b=document.createElement("button"); b.type="button"; b.className="sw"; b.title=t.name+(i<8?" (style guide)":"");
-    b.style.background=t.bg; b.style.color=t.ink; b.style.boxShadow=`inset -12px 0 0 ${t.acc}`; b.textContent=t.name;
-    b.onclick=()=>setTheme(i); th.appendChild(b);
-  });
+  buildColorUI();
   $("pattern").innerHTML='<option value="">None</option>'+patterns.map(p=>`<option value="${p}">${nice(p)}</option>`).join("");
   $("decoCat").innerHTML=Object.entries(CATS).map(([k,v])=>`<option value="${k}">${v}</option>`).join("");
   $("decoCat").onchange=drawDecoGrid;
   document.querySelectorAll("#tpl button").forEach(b=>b.onclick=()=>{ setTpl(b.dataset.v); render(); save(); });
   FIELDS.forEach(id=>$(id).addEventListener("input",()=>{
-    if(id==="format") $("customSize").hidden=$("format").value!=="custom";
+    if(id==="format"){ $("customSize").hidden=$("format").value!=="custom"; updPrintHint(); }
     if(id==="dur") $("durV").textContent=$("dur").value;
     if(id==="dcount") drawDecoGrid();
-    if(id==="lgColSrc") $("lgCustom").hidden=$("lgColSrc").value!=="custom";
     render(); save();
   }));
-  ["cBg","cInk","cAcc"].forEach((id,i)=>$(id).addEventListener("input",e=>{
-    state.col[["bg","ink","acc"][i]]=e.target.value; markTheme(-1); render(); save();
-  }));
-  $("swapCol").onclick=()=>{ const c=state.col; [c.bg,c.ink]=[c.ink,c.bg]; syncColorInputs(); markTheme(-1); render(); save(); };
+  $("swapCol").onclick=()=>{ const c=state.col; [c.bg,c.ink]=[c.ink,c.bg]; markTheme(themeIndexOf(c)); syncColorInputs(); render(); save(); };
   $("randCol").onclick=()=>{ randomMix(); render(); save(); };
   $("shuffle").onclick=()=>{ shuffleDecos(); drawDecoGrid(); render(); save(); };
   $("clearDeco").onclick=()=>{ const prev=state.decos.slice(); state.decos=[]; drawDecoGrid(); render(); save(); if(prev.length) toast("All icons removed.","Undo",undo); };
@@ -149,13 +156,70 @@ function drawElList(){
     l.append(c," "+EL_NAMES[k]); box.appendChild(l);
   });
 }
-function syncColorInputs(){ $("cBg").value=state.col.bg; $("cInk").value=state.col.ink; $("cAcc").value=state.col.acc; }
+/* ---- Colors: guide examples, Tricolore (A + B + one color), your own mix with the 14 colors + one [?] ---- */
+function buildColorUI(){
+  const th=$("themes");
+  THEMES.forEach((t,i)=>{
+    const b=document.createElement("button"); b.type="button"; b.className="sw"; b.title=t.name+" · from the style guide"+(t.note?" ("+t.note+")":"");
+    b.style.background=t.bg; b.style.color=t.ink; b.style.boxShadow=`inset -12px 0 0 ${t.acc}`; b.textContent=t.name;
+    b.onclick=()=>setTheme(i); th.appendChild(b);
+  });
+  document.querySelectorAll("#triBase button").forEach(b=>b.onclick=()=>{ const acc=isOfficial(state.col.acc)&&![P.A,P.B].includes(state.col.acc)?state.col.acc:P.c0; setTri(b.dataset.v,acc); });
+  const ta=$("triAcc");
+  PALETTE.filter(p=>!["A","B"].includes(p.n)).forEach(p=>{ const b=chip(p.hex,p.n,`Color ${p.n} · ${p.hex.toUpperCase()} · CMYK ${p.cmyk}`); b.onclick=()=>setTri(state.col.bg===P.A?"light":"dark",p.hex); ta.appendChild(b); });
+  const mx=$("mix");
+  [["bg","Background"],["ink","Text"],["acc","Accent"]].forEach(([role,label])=>{
+    const r=document.createElement("div"); r.className="mixrow"; const l=document.createElement("span"); l.textContent=label; r.appendChild(l);
+    const cs=document.createElement("div"); cs.className="chips-col"; cs.dataset.role=role;
+    PALETTE.forEach(p=>{ const b=chip(p.hex,p.n,`${label}: color ${p.n} · ${p.hex.toUpperCase()} · CMYK ${p.cmyk}`); b.onclick=()=>setRole(role,p.hex); cs.appendChild(b); });
+    const f=chip($("cFree").value,"?",`${label}: your own color [?]`); f.classList.add("free"); f.onclick=()=>setRole(role,$("cFree").value); cs.appendChild(f);
+    r.appendChild(cs); mx.appendChild(r);
+  });
+  $("cFree").addEventListener("input",()=>{
+    const v=$("cFree").value, prev=state.freeCol; state.freeCol=v;
+    document.querySelectorAll(".chip.free").forEach(b=>b.style.background=v);
+    // a slot that already uses [?] follows the picker
+    let used=false; ["bg","ink","acc"].forEach(r=>{ if(!isOfficial(state.col[r]) && state.col[r]===prev){ state.col[r]=v; used=true; } });
+    if(used){ markTheme(themeIndexOf(state.col)); syncColorInputs(); render(); save(); }
+  });
+}
+function chip(hex,label,title){ const b=document.createElement("button"); b.type="button"; b.className="chip"; b.style.background=hex; b.title=title; b.setAttribute("aria-label",title);
+  const s=document.createElement("span"); s.textContent=label; s.style.color=contrast(P.B,hex)>contrast(P.A,hex)?P.B:P.A; b.appendChild(s); b.dataset.hex=hex; return b; }
+function setTri(base,acc){ state.col = base==="light" ? {bg:P.A,ink:P.B,acc} : {bg:P.B,ink:P.A,acc}; markTheme(themeIndexOf(state.col)); syncColorInputs(); render(); save(); }
+function setRole(role,hex){
+  // only one color outside the palette at a time: [?]
+  if(!isOfficial(hex)) ["bg","ink","acc"].forEach(r=>{ if(r!==role && !isOfficial(state.col[r]) && state.col[r]!==hex) state.col[r]=P.A; });
+  state.col[role]=hex; markTheme(themeIndexOf(state.col)); syncColorInputs(); render(); save();
+}
+function syncColorInputs(){
+  const c=state.col;
+  const base = c.bg===P.B&&c.ink===P.A ? "dark" : c.bg===P.A&&c.ink===P.B ? "light" : "";
+  document.querySelectorAll("#triBase button").forEach(b=>b.classList.toggle("on",b.dataset.v===base));
+  document.querySelectorAll("#triAcc .chip").forEach(b=>b.classList.toggle("on",!!base && b.dataset.hex===c.acc));
+  document.querySelectorAll("#mix .chips-col").forEach(cs=>{ const v=c[cs.dataset.role];
+    cs.querySelectorAll(".chip").forEach(b=>b.classList.toggle("on", b.classList.contains("free") ? !isOfficial(v) : b.dataset.hex===v)); });
+  if(!isOfficial(c.bg)||!isOfficial(c.ink)||!isOfficial(c.acc)){ const f=[c.bg,c.ink,c.acc].find(h=>!isOfficial(h)); if(f){ $("cFree").value=f; state.freeCol=f; document.querySelectorAll(".chip.free").forEach(b=>b.style.background=f); } }
+  updContrast();
+}
+/* WCAG 2 contrast, as the guide asks ("Some basics › Accessibility") */
+function rate(r){ return r>=7?["AAA","good"]: r>=4.5?["AA","good"]: r>=3?["big text only","meh"]:["hard to read","bad"]; }
+function updContrast(){
+  const c=state.col, a=contrast(c.ink,c.bg), b=contrast(c.acc,c.bg), [ra,ca]=rate(a), [rb,cb]=rate(b);
+  const box=$("contrast"); box.innerHTML="";
+  const line=(label,r,txt,cls)=>{ const d=document.createElement("div"); d.className="cline "+cls;
+    const sw=document.createElement("i"); sw.style.background=c.bg; sw.style.color=label==="Text"?c.ink:c.acc; sw.textContent="Aa";
+    d.append(sw, `${label} on background: ${r.toFixed(1)}:1 · ${txt}`); box.appendChild(d); };
+  line("Text",a,ra,ca); line("Accent",b,rb,cb);
+  if(Math.min(a,b)<3){ const h=document.createElement("div"); h.className="hint"; h.textContent="Low contrast: fine for a big title on a screen, but pick a stronger pair for small text, signs and print."; box.appendChild(h); }
+}
 function markTheme(i){ state.theme=i; document.querySelectorAll(".sw").forEach((s,j)=>s.classList.toggle("on",j===i)); }
-function setTheme(i, silent){ state.col={...THEMES[i]}; markTheme(i); syncColorInputs(); if(!silent){ render(); save(); } }
+function setTheme(i, silent){ state.col=colOf(THEMES[i]||THEMES[0]); markTheme(THEMES[i]?i:0); syncColorInputs(); if(!silent){ render(); save(); } }
 function randomMix(){
-  const cs=Object.values(P); const bg=pick(cs); const others=cs.filter(c=>c!==bg && contrast(c,bg)>2.2);
-  const ink=pick(others.length?others:[P.A,P.B]); const acc=pick(others.filter(c=>c!==ink).concat(ink));
-  state.col={bg,ink,acc}; markTheme(-1); syncColorInputs();
+  // only official colors; text must stay readable (≥ 4.5:1), accent at least for big text (≥ 3:1)
+  const cs=PALETTE.map(p=>p.hex); let tries=0, bg, ink, acc;
+  do{ bg=pick(cs); const inks=cs.filter(c=>contrast(c,bg)>=4.5); ink=inks.length?pick(inks):(contrast(P.A,bg)>contrast(P.B,bg)?P.A:P.B);
+      const accs=cs.filter(c=>c!==bg&&c!==ink&&contrast(c,bg)>=3); acc=accs.length?pick(accs):ink; } while(acc===ink && ++tries<20);
+  state.col={bg,ink,acc}; markTheme(themeIndexOf(state.col)); syncColorInputs();
 }
 function lum(h){ const v=[1,3,5].map(i=>parseInt(h.slice(i,i+2),16)/255).map(c=>c<=.03928?c/12.92:((c+.055)/1.055)**2.4); return .2126*v[0]+.7152*v[1]+.0722*v[2]; }
 function contrast(a,b){ const x=lum(a),y=lum(b); return (Math.max(x,y)+.05)/(Math.min(x,y)+.05); }
@@ -172,9 +236,8 @@ function surprise(){
   state.fx={}; document.querySelectorAll("#fxList input").forEach(c=>c.checked=false); setPlaying(false); updPlay2();
   state.offsets[state.tpl]={}; sel=null;
   ["lgEye","lgRays","lgStyle","lgFont","arrowStyle"].forEach(id=>setField(id,DEFAULTS[id]));
-  setTheme(Math.floor(Math.random()*8), true);
-  ["tsize","tspace","bsize","lsize","dsize","dcount","popac","pscale","dtint","underline","caps","align"].forEach(id=>{ const e=$(id); if(e.type==="checkbox") e.checked=DEFAULTS[id]; else e.value=DEFAULTS[id]; });
-  $("tfont").value="jersey";
+  setTheme(Math.floor(Math.random()*THEMES.length), true);
+  ["tsize","bsize","lsize","dsize","dcount","popac","pscale","dtint","underline","caps","align"].forEach(id=>{ const e=$(id); if(e.type==="checkbox") e.checked=DEFAULTS[id]; else e.value=DEFAULTS[id]; });
   $("texture").value=""; $("frame").value= Math.random()<.25 ? "corners" : "";
   $("pattern").value = state.tpl==="poster" || Math.random()<.35 ? pick(patterns.filter(p=>!/Lime|Mouse/.test(p))) : "";
   if($("logo").value==="none"||$("logo").value==="custom") $("logo").value="icon";
@@ -182,7 +245,7 @@ function surprise(){
   shuffleDecos(allDecos.filter(k=>/^Icons_Deco\/(Icon_|Star|Square|Chaosknoten)|^Citizens\/(Adam|Barbara|bip)/.test(k)));
   drawDecoGrid(); render(); save();
 }
-const DECO_UI={bg:"#062006",ink:P.A,acc:P.c0};
+const DECO_UI={bg:"#0b250a",ink:P.A,acc:P.c0};
 function decoThumb(k){ const u=state.userImgs.find(u=>u.key===k); return u ? {src:u.src,t:"Your image"} : {src:svgURL(k,DECO_UI),t:nice(k)}; }
 function toggleDeco(k){
   const i=state.decos.indexOf(k);
@@ -221,17 +284,20 @@ function snapshot(keepUser){
 const isHex = v => typeof v==="string" && /^#[0-9a-f]{6}$/i.test(v);
 function restore(s){
   if(!s||typeof s!=="object"||!s.fields) throw new Error("invalid preset");
+  const RENAMED={"Boxes/Box_Phasetester.svg":"Boxes/Box_Telephone.svg"};   // style guide v4 renames
   FIELDS.forEach(id=>{ if(!(id in s.fields)) return; const e=$(id), v=s.fields[id];
     if(e.type==="checkbox") e.checked=!!v;
     else if(e.tagName==="SELECT"){ if([...e.options].some(o=>o.value===String(v))) e.value=String(v); }
     else e.value=String(v).slice(0,2000); });
-  if(s.col && isHex(s.col.bg) && isHex(s.col.ink) && isHex(s.col.acc)){ state.col={bg:s.col.bg,ink:s.col.ink,acc:s.col.acc}; syncColorInputs(); markTheme(Number.isInteger(s.theme)?s.theme:-1); }
-  if(Array.isArray(s.decos)) state.decos=s.decos.filter(k=>typeof k==="string" && (ASSETS[k] || state.userImgs.some(u=>u.key===k)));
+  if(s.col && isHex(s.col.bg) && isHex(s.col.ink) && isHex(s.col.acc)){
+    state.col={bg:migrateHex(s.col.bg),ink:migrateHex(s.col.ink),acc:migrateHex(s.col.acc)};
+    markTheme(themeIndexOf(state.col)); syncColorInputs(); }
+  if(Array.isArray(s.decos)) state.decos=s.decos.map(k=>RENAMED[k]||k).filter(k=>typeof k==="string" && (ASSETS[k] || state.userImgs.some(u=>u.key===k)));
   state.fx = s.fx && typeof s.fx==="object" ? s.fx : {}; document.querySelectorAll("#fxList input").forEach(c=>c.checked=!!state.fx[c.dataset.fx]);
   state.hidden = s.hidden && typeof s.hidden==="object" ? s.hidden : {};
   state.offsets = s.offsets && typeof s.offsets==="object" ? s.offsets : {};
   setTpl(s.tpl||"talk");
-  $("customSize").hidden=$("format").value!=="custom"; $("durV").textContent=$("dur").value; $("lgCustom").hidden=$("lgColSrc").value!=="custom";
+  $("customSize").hidden=$("format").value!=="custom"; $("durV").textContent=$("dur").value; updPrintHint();
   drawDecoGrid();
 }
 let saveT=0;
@@ -260,13 +326,13 @@ function resetAll(){
   setPlaying(false);
   FIELDS.forEach(id=>setField(id,DEFAULTS[id]));
   $("decoCat").selectedIndex=0;
-  state.col={...THEMES[0]}; state.theme=0; syncColorInputs(); markTheme(0);
+  state.col=colOf(THEMES[0]); state.theme=0; markTheme(0); syncColorInputs();
   state.decos=DEFAULT_DECOS.filter(k=>ASSETS[k]); state.userImgs=[]; state.fx={}; state.hidden={}; state.offsets={};
   document.querySelectorAll("#fxList input").forEach(c=>c.checked=false);
   sel=null; hover=null;
   document.querySelectorAll("aside details").forEach(d=>d.open=d.hasAttribute("data-default-open"));
   try{ localStorage.removeItem(LS); localStorage.removeItem(LS_UI); }catch(e){}
-  setTpl("talk"); setTab("content"); updLogoHint(); updPlay2(); $("customSize").hidden=true; $("durV").textContent=$("dur").value; $("lgCustom").hidden=true;
+  setTpl("talk"); setTab("content"); updLogoHint(); updPlay2(); $("customSize").hidden=true; $("durV").textContent=$("dur").value;
   drawDecoGrid(); render(); save();
   toast("Everything is back to default.","Undo",undo);
 }
@@ -339,6 +405,7 @@ function initTabs(){
   let ui={}; try{ ui=JSON.parse(localStorage.getItem(LS_UI)||"{}"); }catch(e){}
   setTab(ui.tab||"content");
 }
+function updPrintHint(){ $("printHint").hidden=!/^(2480|3508|1063)/.test($("format").value); }
 function updLogoHint(){ $("lgCustomHint").hidden=$("logo").value!=="custom"; }
 
 /* ================= Elements: hit boxes, offsets, dragging ================= */
@@ -365,10 +432,10 @@ function overlay(){
   const s=unitsPerCssPx();
   x.save(); x.scale(PK,PK);
   for(const k of [hover,sel]){ if(!k||!lastBoxes[k]) continue; const b=lastBoxes[k];
-    x.save(); x.lineWidth=2*s; x.setLineDash([6*s,4*s]); x.strokeStyle=k===sel?"#ffbc40":"#15ada3";
+    x.save(); x.lineWidth=2*s; x.setLineDash([6*s,4*s]); x.strokeStyle=k===sel?P.c7:P.c1;
     x.strokeRect(b.x-4*s,b.y-4*s,b.x2-b.x+8*s,b.y2-b.y+8*s);
     x.setLineDash([]); x.font=`700 ${12*s}px Hack, monospace`; const label=EL_NAMES[k]||k, tw=x.measureText(label).width;
-    const ly=Math.max(0,b.y-4*s-18*s); x.fillStyle=x.strokeStyle; x.fillRect(b.x-4*s,ly,tw+10*s,18*s); x.fillStyle="#001300"; x.fillText(label,b.x+1*s,ly+13*s); x.restore(); }
+    const ly=Math.max(0,b.y-4*s-18*s); x.fillStyle=x.strokeStyle; x.fillRect(b.x-4*s,ly,tw+10*s,18*s); x.fillStyle=P.B; x.fillText(label,b.x+1*s,ly+13*s); x.restore(); }
   x.restore();
   // selection toolbar under the preview
   const bar=$("selbar"); bar.hidden=!sel;
@@ -514,13 +581,13 @@ async function decoBox(ctx,name,x,y,size,col,outline,i=0){
 }
 /* logo: returns its drawn width for a given height */
 function logoRatio(kind){
-  if(kind==="text") return 138.02/71.06; if(kind==="icon") return 67.65/88.42;
+  if(kind==="text") return 138/71.1; if(kind==="icon") return 67.7/88.4;
   if(kind==="custom"){ const c=buildLogo(logoOpts(),100); return c.width/c.height; } return 0;
 }
 async function drawLogo(ctx,x,y,h,col,align="left"){
   const kind=logoKind(); if(kind==="none") return null;
   h*= +$("lsize").value/100;
-  const c = $("logoCol").value==="acc" ? col.acc : col.ink;
+  const c = logoHex($("logoCol").value==="acc" ? col.acc : col.ink, col);
   const pulse = FX.pulse ? 1+Math.sin(FX.t*Math.PI*2)*0.06 : 1;
   const w=h*logoRatio(kind), dx= align==="right"? x-w : align==="center"? x-w/2 : x;
   ctx.save(); ctx.translate(dx+w/2,y+h/2); ctx.scale(pulse,pulse); ctx.translate(-w/2,-h/2);
@@ -529,17 +596,20 @@ async function drawLogo(ctx,x,y,h,col,align="left"){
   else await drawAsset(ctx, kind==="text"?"Logos/40C3_LogoText_A.svg":"Logos/40C3_Logo_A.svg",0,0,w,h,col,c);
   SUP--; ctx.restore(); addBox(dx,y,w,h); return {w,h,x:dx};
 }
+/* the official logo only exists in the 14 palette colors (style guide › Logos):
+   a color outside the palette falls back to A or B, whichever reads better on the background */
+function logoHex(h,col){ if(isOfficial(h)) return h; return contrast(P.A,col.bg)>=contrast(P.B,col.bg)?P.A:P.B; }
 function logoKind(){ return shown("logo") ? $("logo").value : "none"; }
 function logoSize(h){ const k=logoKind(); if(k==="none") return {w:0,h:0}; const hh=h*(+$("lsize").value/100); return {w:hh*logoRatio(k),h:hh}; }
 /* ================= Text values ================= */
 function T(){
-  const caps=$("caps").checked; const tf=$("tfont").value;
+  const caps=$("caps").checked;
   const v = (id,key) => shown(key) ? $(id).value.trim() : "";
   const title = shown("title") ? $("title").value : "";
   return {title:caps?title.toUpperCase():title, kicker:v("kicker","kicker"), subtitle:v("subtitle","subtitle"), body:v("body","body"),
     tag:v("tag","labels"), tag2:v("tag2","labels"), footer:v("footer","footer"),
     tscale:+$("tsize").value/100, bscale:+$("bsize").value/100, pattern:$("pattern").value, center:$("align").value==="center",
-    tfam: tf==="jersey"?FJ:FH, tbold: tf==="hackb", tlh: tf==="jersey"?0.92:1.12, tls: +$("tspace").value/100,
+    tfam: FJ, tbold: false, tlh: 0.92, tls: 0,      // headings: Jersey 10 (style guide › Fonts)
     underline:$("underline").checked, ndeco: shown("decos") ? +$("dcount").value : 0, dscale:+$("dsize").value/100,
     avatar: shown("avatar") && +$("dcount").value>0 ? state.decos[0] : null};
 }
@@ -649,7 +719,8 @@ async function tplBanner(ctx,W,H,col,t){
   const subH = t.subtitle ? s*0.06 : 0, kick = t.kicker? s*0.05:0;
   const gH = ch - subH - kick;
   const lsz=+$("lsize").value/100;
-  const bannerT = {...t, tfam: $("tfont").value==="jersey"?FH:t.tfam, tbold: $("tfont").value==="hack"?false:true, tlh:1.12};
+  // the official announcement banner sets "MODEL_ CITIZENS" next to the cube in Hack Bold: same here
+  const bannerT = {...t, tfam: FH, tbold: true, tlh:1.12};
   if(land && W/H>1.5 && hasLogo){
     const lh=Math.min(gH*0.85, inner.w*0.32*1.3)*lsz;
     const lW=lh*logoRatio(kind);
@@ -789,19 +860,21 @@ async function tplMotto(ctx,W,H,col,t){
   if(t.kicker){ const fs=s*0.032; await el(ctx,"kicker",()=>footerText(ctx,t.kicker.toUpperCase(),W-m,m+fs*0.9,fs,col.acc,"right")); }
   let bottom=H-m;
   if(t.footer){ const fs=s*0.028, b0=bottom; await el(ctx,"footer",()=>footerText(ctx,t.footer,W/2,b0,fs,col.acc,"center")); bottom-=fs*2.2; }
-  const decos=decosList(t,land?7:5);
-  if(decos.length){
-    const ds=Math.min(s*0.2*t.dscale,(W-2*m)/(decos.length*1.15)), gap=decos.length>1?(W-2*m-decos.length*ds)/(decos.length-1):0;
-    const b0=bottom, x0=decos.length===1?W/2-ds/2:m;
-    await el(ctx,"decos",async()=>{ for(let i=0;i<decos.length;i++) await decoItem(ctx,decos[i],x0+i*(ds+gap),b0-ds,ds,col,i); });
-    bottom-=ds+m*0.6;
-  }
   const top=m+Math.max(L.h,s*0.05)+m*0.5;
   let sf=null; if(t.subtitle) sf=fit(ctx,t.subtitle,FH,true,W-2*m,s*0.12,1.3,s*0.05*t.bscale,s*0.016);
   let bf=null; if(t.body) bf=fit(ctx,t.body,FH,false,Math.min(W-2*m,s*1.1),s*0.14,1.35,s*0.032*t.bscale,s*0.013);
   const tagH=(t.tag||t.tag2)? s*0.045*1.35+s*0.03 : 0;
   const rest=(sf?sf.height+s*0.035:0)+(bf?bf.height+s*0.03:0)+tagH;
-  const mt={...t, title: $("caps").checked||$("tfont").value==="jersey" ? t.title.toUpperCase() : t.title};
+  const decos=decosList(t,land?7:5);
+  if(decos.length){
+    // the title is the point of a motto: icons shrink before it does
+    const room=bottom-top-rest-m*0.6-(H-2*m)*0.3;
+    const ds=Math.max(s*0.06,Math.min(s*0.2*t.dscale,(W-2*m)/(decos.length*1.15),room)), gap=decos.length>1?(W-2*m-decos.length*ds)/(decos.length-1):0;
+    const b0=bottom, x0=decos.length===1?W/2-ds/2:m;
+    await el(ctx,"decos",async()=>{ for(let i=0;i<decos.length;i++) await decoItem(ctx,decos[i],x0+i*(ds+gap),b0-ds,ds,col,i); });
+    bottom-=ds+m*0.6;
+  }
+  const mt={...t, title: t.title.toUpperCase()};
   const f=fitTitle(ctx,mt,W-2*m,bottom-top-rest-s*0.04,s*0.34,s*0.03);
   let y=top+(bottom-top-rest-(t.title?f.height:0))/2;
   if(t.title){ const yy=y; await el(ctx,"title",()=>drawLines(ctx,f,W/2,yy-f.size*0.06,col.ink,"center",titleOpts(f))); y+=f.height+s*0.035; }
@@ -871,7 +944,7 @@ async function tplWay(ctx,W,H,col,t){
   let bf=null; if(t.body) bf=fit(ctx,t.body,FH,false,tw,th*0.2,1.35,s*0.034*t.bscale,s*0.013);
   const kick=t.kicker? s*0.055:0, tagH=(t.tag||t.tag2)? s*0.045*1.35+s*0.03 : 0;
   const rest=kick+(sf?sf.height+s*0.035:0)+(bf?bf.height+s*0.03:0)+tagH;
-  const wt={...t, title: $("tfont").value==="jersey" ? t.title.toUpperCase() : t.title};
+  const wt={...t, title: t.title.toUpperCase()};
   const f=fitTitle(ctx,wt,tw,th-rest-s*0.03,s*0.3,s*0.03);
   let y=ty+(th-rest-(t.title?f.height:0))/2;
   y+=drawKicker(ctx,t,X,y,s,col,al);
@@ -882,9 +955,9 @@ async function tplWay(ctx,W,H,col,t){
 }
 
 /* ================= Quick-start presets ================= */
-const CITIZENS=["Citizens/Adam.svg","Citizens/Barbara.svg","Citizens/Mona.svg","Citizens/bip.svg","Citizens/Luckycat.svg","Citizens/Blahaj.svg"];
+const CITIZENS=["Citizens/Adam.svg","Citizens/Barbara.svg","Citizens/Mona.svg","Citizens/bip.svg","Citizens/bep.svg","Citizens/Luckycat.svg","Citizens/Blahaj.svg","Citizens/bigcat.svg"];
 const PRESETS={
-  creatures:{tpl:"motto",theme:0,format:"2480x3508",title:"All creatures are welcome",subtitle:"",body:"",kicker:"40C3 · Model Citizens",tag:"",tag2:"",footer:"Be kind · Be curious · Be yourself",decos:CITIZENS,dcount:6},
+  creatures:{tpl:"motto",theme:0,format:"2480x3508",title:"All creatures are welcome",subtitle:"",body:"",kicker:"40C3 · Model Citizens",tag:"",tag2:"",footer:"Be kind · Be curious · Be yourself",decos:CITIZENS,dcount:8},
   excellent:{tpl:"motto",theme:1,format:"2480x3508",title:"Be excellent to each other",subtitle:"",body:"Respect people's boundaries. Ask before taking photos. If something is wrong, talk to an angel or the awareness team.",kicker:"40C3 · Model Citizens",tag:"",tag2:"",footer:"40C3 · MODEL_CITIZENS",decos:["Icons_Deco/Icon_Blinkenheart.svg","Icons_Deco/Icon_Smiley.svg","Icons_Deco/Star.svg"],dcount:3},
   thisway:{tpl:"way",theme:0,format:"3508x2480",title:"This way",subtitle:"Saal 1 · Hack Center",body:"",kicker:"",tag:"",tag2:"",footer:"40C3 · MODEL_CITIZENS",arrow:"right"},
   toilets:{tpl:"way",theme:5,format:"3508x2480",title:"Toilets",subtitle:"All genders welcome",body:"",kicker:"",tag:"",tag2:"",footer:"40C3 · MODEL_CITIZENS",arrow:"left"},
@@ -899,8 +972,8 @@ const PRESETS={
   hackplanet:{tpl:"motto",theme:1,format:"2480x3508",kicker:"",title:"Hack the planet",subtitle:"",body:"",tag:"",tag2:"",footer:"40C3 · MODEL_CITIZENS",decos:CITIZENS,dcount:6,set:{caps:true}},
   // ---- more signs
   info:{tpl:"way",theme:0,format:"3508x2480",kicker:"",title:"Info desk",subtitle:"Questions · Help",body:"",tag:"",tag2:"",footer:"40C3 · MODEL_CITIZENS",arrow:"up"},
-  lounge:{tpl:"way",theme:6,format:"3508x2480",kicker:"",title:"Lounge",subtitle:"Chill out · Music · Couches",body:"",tag:"",tag2:"",footer:"40C3 · MODEL_CITIZENS",arrow:"ur"},
-  exit:{tpl:"way",theme:10,format:"3508x2480",kicker:"",title:"Exit",subtitle:"",body:"",tag:"",tag2:"",footer:"40C3 · MODEL_CITIZENS",arrow:"left",set:{arrowStyle:"box"}},
+  lounge:{tpl:"way",col:{bg:P.B,ink:P.A,acc:P.c3},format:"3508x2480",kicker:"",title:"Lounge",subtitle:"Chill out · Music · Couches",body:"",tag:"",tag2:"",footer:"40C3 · MODEL_CITIZENS",arrow:"ur"},
+  exit:{tpl:"way",theme:2,format:"3508x2480",kicker:"",title:"Exit",subtitle:"",body:"",tag:"",tag2:"",footer:"40C3 · MODEL_CITIZENS",arrow:"left",set:{arrowStyle:"box"}},
   // ---- social media & more
   seeyou:{tpl:"motto",theme:0,format:"1080x1080",kicker:"Save the date",title:"See you at 40C3",subtitle:"",body:"",tag:"",tag2:"",footer:"40C3 · MODEL_CITIZENS",decos:["Icons_Deco/Icon_Smiley.svg","Icons_Deco/Star.svg"],dcount:2},
   going:{tpl:"motto",theme:1,format:"1080x1920",kicker:"",title:"I'm going to 40C3",subtitle:"Find me there!",body:"",tag:"",tag2:"",footer:"40C3 · MODEL_CITIZENS",decos:CITIZENS,dcount:4},
@@ -930,7 +1003,7 @@ function buildReady(){
   Object.keys(READY).forEach(c=>{ const b=document.createElement("button"); b.type="button"; b.textContent=c; b.setAttribute("aria-pressed",c===readyCat);
     b.onclick=e=>{ e.stopPropagation(); readyCat=c; buildReady(); }; cats.appendChild(b); });
   const list=$("readyList"); list.innerHTML="";
-  READY[readyCat].forEach(([k,label])=>{ const p=PRESETS[k]; if(!p) return; const th=THEMES[p.theme]||THEMES[0];
+  READY[readyCat].forEach(([k,label])=>{ const p=PRESETS[k]; if(!p) return; const th=p.col||THEMES[p.theme]||THEMES[0];
     const [w,h]=(p.format||"1080x1080").split("x").map(Number); const r=w&&h? w/h : 1;
     const b=document.createElement("button"); b.type="button"; b.className="pcard"; b.title="Load the “"+label+"” template";
     const card=document.createElement("span"); card.className="pthumb"; card.style.background=th.bg; card.style.color=th.ink; card.style.borderColor=th.acc;
@@ -947,24 +1020,24 @@ function applyPreset(k){
   if(p.decos) state.decos=p.decos.filter(d=>ASSETS[d]);
   else state.decos=DEFAULT_DECOS.filter(d=>ASSETS[d]);
   // a ready-made always starts clean: default style, no animation, nothing moved or hidden
-  ["tfont","align","logo","caps","underline","tsize","tspace","bsize","texture","frame","pattern","popac","pscale","dsize","dtint","dframe","lsize","logoCol",
+  ["align","logo","caps","underline","tsize","bsize","texture","frame","pattern","popac","pscale","dsize","dtint","dframe","lsize","logoCol",
    "lgLeft","lgRight","lgCap","lgEye","lgRays","lgStyle","lgFont","lgLayout","arrowStyle"].forEach(id=>setField(id,DEFAULTS[id]));
   if(p.set) Object.entries(p.set).forEach(([id,v])=>setField(id,v));
   state.fx={}; document.querySelectorAll("#fxList input").forEach(c=>c.checked=false); setPlaying(false); updPlay2();
   state.hidden={}; state.offsets[p.tpl]={};
-  $("customSize").hidden=$("format").value!=="custom";
-  setTheme(p.theme,true); setTpl(p.tpl); drawDecoGrid(); render(); save();
+  $("customSize").hidden=$("format").value!=="custom"; updPrintHint();
+  if(p.col){ state.col={...p.col}; markTheme(themeIndexOf(state.col)); syncColorInputs(); } else setTheme(p.theme,true);
+  setTpl(p.tpl); drawDecoGrid(); render(); save();
 }
 
 /* ================= Chaos mode ================= */
 function chaos(){
-  const r=Math.random, cs=Object.values(P);
-  let bg=pick(cs), ink=pick(cs.filter(c=>c!==bg && contrast(c,bg)>1.6)), acc=pick(cs.filter(c=>c!==bg));
-  if(r()<.15){ bg="#"+Math.floor(r()*0xffffff).toString(16).padStart(6,"0"); ink=contrast(P.A,bg)>contrast(P.B,bg)?P.A:P.B; }
-  state.col={bg,ink,acc}; markTheme(-1); syncColorInputs();
+  // Chaos still plays by the guide's rules: official colors only, readable pairs, Jersey 10 titles
+  const r=Math.random;
+  if(r()<.4) setTheme(Math.floor(r()*THEMES.length),true); else randomMix();
   const set=(id,v)=>{ const e=$(id); if(e.type==="checkbox") e.checked=v; else e.value=v; };
-  set("tfont",pick(["jersey","jersey","hackb","hack"])); set("align",pick(["left","center"])); set("caps",r()<.5);
-  set("tsize",Math.round(70+r()*60)); set("tspace",Math.round(-4+r()*28)); set("bsize",Math.round(70+r()*80));
+  set("align",pick(["left","center"])); set("caps",r()<.5);
+  set("tsize",Math.round(70+r()*60)); set("bsize",Math.round(70+r()*80));
   set("texture",pick(["grid","dots","lines","zeros",""])); set("frame",pick(["border","double","corners","ruler",""]));
   set("pattern",pick(patterns)); set("popac",Math.round(15+r()*70)); set("pscale",Math.round(50+r()*190));
   set("dtint",pick(["auto","acc","ink"])); set("dcount",Math.round(3+r()*5)); set("dsize",Math.round(60+r()*90));
@@ -987,9 +1060,8 @@ function chaos(){
 /* Logo template: the Logo maker cube, alone */
 function logoColors(col){
   const src=$("lgColSrc").value;
-  if(src==="custom") return {color:$("lgCol").value, capColor:$("lgCapCol").value};
-  if(src==="acc") return {color:col.acc, capColor:col.ink};
-  return {color:col.ink, capColor:col.ink};
+  if(src==="acc") return {color:logoHex(col.acc,col), capColor:col.ink};
+  return {color:logoHex(col.ink,col), capColor:col.ink};
 }
 async function tplLogo(ctx,W,H,col){
   if(!shown("logo")) return;
@@ -1081,8 +1153,8 @@ async function drawFrame(ctx,W,H,t){
   if(FX.on){ FX.t=t; Object.assign(FX,state.fx); } else FX.t=0;
   let col=state.col;
   if(FX.cycle){ // calm cycle: one official palette per second, starting from the current one
-    const pal=THEMES.slice(0,8), steps=Math.max(2,Math.round(+$("dur").value||3)), st=Math.max(0,state.theme)%8;
-    const k=Math.floor(t*steps)%steps; col = k===0 ? state.col : pal[(st+k)%8]; }
+    const pal=THEMES, n=pal.length, steps=Math.max(2,Math.round(+$("dur").value||3)), st=Math.max(0,state.theme)%n;
+    const k=Math.floor(t*steps)%steps; col = k===0 ? state.col : colOf(pal[(st+k)%n]); }
   const tt=T(); BOXES={}; CW=W; CH=H; CUR=null; CUROFF={x:0,y:0}; SUP=0;
   await background(ctx,W,H,col,tt);
   await TPL[state.tpl](ctx,W,H,col,tt);
@@ -1324,8 +1396,8 @@ function tinted(gl,color){
   state.decos=DEFAULT_DECOS.filter(k=>ASSETS[k]);
   let saved=null; try{ saved=JSON.parse(localStorage.getItem(LS)||"null"); }catch(e){}
   if(saved){ try{ restore(saved); }catch(e){} }
-  setTpl(state.tpl); drawDecoGrid(); $("lgCustom").hidden=$("lgColSrc").value!=="custom";
+  setTpl(state.tpl); drawDecoGrid();
   try{ await Promise.all([document.fonts.load('40px "Jersey 10"'),document.fonts.load('40px "Hack"'),document.fonts.load('700 40px "Hack"')]); }catch(e){}
-  initShortcuts(); $("play2").onclick=togglePlay; updLogoHint(); updPlay2();
+  initShortcuts(); $("play2").onclick=togglePlay; updLogoHint(); updPrintHint(); updPlay2();
   glyphCache.clear(); tintCache.clear(); await render(); pushHistory();
 })();
