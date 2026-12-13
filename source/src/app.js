@@ -355,16 +355,66 @@ function reveal(id){
 const FIELD_FOR={title:"title",subtitle:"subtitle",kicker:"kicker",body:"body",labels:"tag",footer:"footer",band:"kicker",quote:"title",
   bracket:"body",decos:"decos",avatar:"decos",pattern:"pattern",rulers:"elList",arrow:"arrowDir"};
 function editEl(k){ if(k==="logo") reveal(state.tpl==="logo"||$("logo").value==="custom"?"lgLeft":"logo"); else reveal(FIELD_FOR[k]||"elList"); }
+/* builds an <img> for an SVG file: explicit width/height so every browser can draw it on a canvas.
+   SVGs without a viewBox get one from width/height (or a square). */
+function prepareUserSVG(svg){
+  const m=svg.match(/<svg\b[^>]*>/i); if(!m) return null;
+  const tag=m[0];
+  const attr=n=>{ const r=tag.match(new RegExp("\\s"+n+"\\s*=\\s*[\"']([^\"']*)[\"']","i")); return r?r[1].trim():null; };
+  const num=v=>{ if(v==null || !/^[\d.]+(px)?$/.test(v.trim())) return null; const n=parseFloat(v); return isFinite(n)&&n>0 ? n : null; };
+  let w=num(attr("width")), h=num(attr("height")), vb=attr("viewBox");
+  if(!vb && w && h) vb=`0 0 ${w} ${h}`;
+  if(vb){
+    const p=vb.split(/[\s,]+/).map(Number);
+    if(p.length===4 && p.every(n=>isFinite(n)) && p[2]>0 && p[3]>0){ if(!w) w=p[2]; if(!h) h=p[3]; }
+  }
+  if(!vb){ vb=`0 0 ${w||200} ${h||200}`; }
+  if(!w || !h){ const p=vb.split(/[\s,]+/).map(Number); if(!w) w=p[2]>0?p[2]:200; if(!h) h=p[3]>0?p[3]:200; }
+  const clean=tag.replace(/\s(width|height|viewBox)\s*=\s*["']([^"']*)["']/gi,"").replace(/\s*\/?>\s*$/,"") + ` width="${Math.round(w)}" height="${Math.round(h)}" viewBox="${vb}">`;
+  return svg.replace(tag,clean);
+}
+/* data:image/svg+xml;charset=utf-8<,base64,>… → the SVG source text */
+function dataURLText(u){
+  const m=/^data:[^,]*?(;base64)?,(.*)$/s.exec(u); if(!m) return null;
+  try{
+    if(m[1]){ const bin=atob(m[2]), bytes=new Uint8Array(bin.length); for(let i=0;i<bin.length;i++) bytes[i]=bin.charCodeAt(i);
+      return new TextDecoder("utf-8").decode(bytes); }
+    return decodeURIComponent(m[2]);
+  }catch(e){ return null; }
+}
+function readUserImage(f,src,cb){
+  const isSVG=/svg/i.test(f.type) || /\.svg$/i.test(f.name||"");
+  let url=src;
+  if(isSVG){
+    const text=dataURLText(src), fixed=text==null ? null : prepareUserSVG(text);
+    if(!fixed){ toast(text==null ? "This SVG file could not be read." : "This file contains no SVG graphic."); return; }
+    url="data:image/svg+xml;charset=utf-8,"+encodeURIComponent(fixed);
+  }
+  const im=new Image();
+  im.onload=()=>{
+    if(!(im.naturalWidth>0 && im.naturalHeight>0)){ toast("This file could not be read as an image."); return; }
+    if(isSVG){   // canvas needs fixed pixels: rasterise large enough for print exports
+      const scale=Math.min(4,Math.max(1,4096/Math.max(im.naturalWidth,im.naturalHeight)));
+      const c=document.createElement("canvas");
+      c.width=Math.max(1,Math.round(im.naturalWidth*scale)); c.height=Math.max(1,Math.round(im.naturalHeight*scale));
+      try{ const x=c.getContext("2d"); x.imageSmoothingQuality="high"; x.drawImage(im,0,0,c.width,c.height); cb(c,src); }
+      catch(err){ toast("This SVG file could not be read as an image."); }
+      return;
+    }
+    cb(im,src);
+  };
+  im.onerror=()=>toast("This file could not be read as an image.");
+  im.src=url;
+}
 function addUserImage(f){
-  if(!f || !/^image\//.test(f.type)){ toast("Only image files can be added."); return; }
+  if(!f || !/^image\//.test(f.type)){ toast("Only PNG, SVG, JPG, WebP or GIF files can be added."); return; }
   if(f.size>15*1048576){ toast("This image is too big (max. 15 MB)."); return; }
   const r=new FileReader();
-  r.onload=()=>{ const im=new Image();
-    im.onload=()=>{ const key="user:"+Date.now()+Math.floor(Math.random()*1e4); state.userImgs.push({key,img:im,src:r.result});
-      state.decos.unshift(key); if(+$("dcount").value===0) $("dcount").value=1; delete state.hidden.decos; delete state.hidden.avatar;
-      $("decoCat").value="user"; drawDecoGrid(); drawElList(); render(); save(); toast("Image added to your decorations."); };
-    im.onerror=()=>toast("This file could not be read as an image.");
-    im.src=r.result; };
+  r.onload=()=>readUserImage(f,r.result,(img,src)=>{
+    const key="user:"+Date.now()+Math.floor(Math.random()*1e4); state.userImgs.push({key,img,src});
+    state.decos.unshift(key); if(+$("dcount").value===0) $("dcount").value=1; delete state.hidden.decos; delete state.hidden.avatar;
+    $("decoCat").value="user"; drawDecoGrid(); drawElList(); render(); save(); toast("Image added to your decorations.");
+  });
   r.readAsDataURL(f);
 }
 function initShortcuts(){
