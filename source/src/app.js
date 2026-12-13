@@ -241,7 +241,7 @@ function surprise(){
   ["tsize","bsize","lsize","dsize","dcount","popac","pscale","dtint","underline","caps","align"].forEach(id=>{ const e=$(id); if(e.type==="checkbox") e.checked=DEFAULTS[id]; else e.value=DEFAULTS[id]; });
   $("texture").value=""; $("frame").value= Math.random()<.25 ? "corners" : "";
   $("pattern").value = state.tpl==="poster" || Math.random()<.35 ? pick(patterns.filter(p=>!/Lime|Mouse/.test(p))) : "";
-  if($("logo").value==="none"||$("logo").value==="custom"||($("logo").value==="user"&&!logoUserImg())) $("logo").value="icon";
+  if($("logo").value==="none"||$("logo").value==="custom"||($("logo").value==="user"&&!hasLogoIcon())) $("logo").value="icon";
   $("logoCol").value = Math.random()<.7 ? "ink" : "acc";
   shuffleDecos(allDecos.filter(k=>/^Icons_Deco\/(Icon_|Star|Square|Chaosknoten)|^Citizens\/(Adam|Barbara|bip)/.test(k)));
   drawDecoGrid(); render(); save();
@@ -297,7 +297,7 @@ function restore(s){
   state.fx = s.fx && typeof s.fx==="object" ? s.fx : {}; document.querySelectorAll("#fxList input").forEach(c=>c.checked=!!state.fx[c.dataset.fx]);
   state.hidden = s.hidden && typeof s.hidden==="object" ? s.hidden : {};
   state.offsets = s.offsets && typeof s.offsets==="object" ? s.offsets : {};
-  if($("logo").value==="user" && !logoUserImg()) $("logo").value="icon";
+  if($("logo").value==="user" && !hasLogoIcon()) $("logo").value="icon";
   setTpl(s.tpl||"talk");
   $("customSize").hidden=$("format").value!=="custom"; $("durV").textContent=$("dur").value; updPrintHint();
   drawDecoGrid();
@@ -475,21 +475,24 @@ function updLogoHint(){
   document.querySelectorAll("#secLogoMaker .row,#secLogoMaker > label,#secLogoMaker > textarea,#secLogoMaker .more")
     .forEach(e=>{ e.hidden = v==="user"; });
 }
-/* grid of uploaded images: click one to use it as the logo */
+/* grid of all icons (the style guide's and your own): click one to use it as the logo */
 function drawLogoPick(){
   const g=$("logoPick"), empty=$("logoPickEmpty");
   g.innerHTML="";
-  const list=state.userImgs;
-  empty.hidden=!!list.length;
-  const cur=logoUserImg();
-  if(cur && $("logoUser").value!==cur.key) $("logoUser").value=cur.key;
-  list.forEach(u=>{
-    const b=document.createElement("button"); b.type="button"; b.title="Use this icon as the logo";
-    const on=cur && u.key===cur.key; b.classList.toggle("on",!!on); b.setAttribute("aria-pressed",!!on);
-    const im=document.createElement("img"); im.alt=""; im.src=u.src; b.appendChild(im);
-    b.onclick=()=>{ $("logoUser").value=u.key; $("logo").value="user"; drawLogoPick(); render(); save(); };
+  const mine=state.userImgs.map(u=>u.key);
+  empty.hidden=!!(mine.length+allDecos.length);
+  const cur=logoIconKey();
+  if(cur && $("logoUser").value!==cur) $("logoUser").value=cur;
+  const add=(k,src,title)=>{
+    const b=document.createElement("button"); b.type="button"; b.title=title;
+    const on=k===cur; b.classList.toggle("on",on); b.setAttribute("aria-pressed",on);
+    const im=document.createElement("img"); im.alt=""; im.src=src; b.appendChild(im);
+    b.onclick=()=>{ $("logoUser").value=k; $("logo").value="user"; drawLogoPick(); render(); save(); };
     g.appendChild(b);
-  });
+  };
+  // your own icons come first, then the style guide's
+  mine.forEach(k=>{ const u=state.userImgs.find(u=>u.key===k); add(k,u.src,"Your icon: use it as the logo"); });
+  allDecos.forEach(k=>add(k,svgURL(k,DECO_UI),"Style guide icon: use it as the logo"));
 }
 
 /* ================= Elements: hit boxes, offsets, dragging ================= */
@@ -666,14 +669,24 @@ async function decoBox(ctx,name,x,y,size,col,outline,i=0){
 /* logo: returns its drawn width for a given height */
 function logoRatio(kind){
   if(kind==="text") return 138/71.1; if(kind==="icon") return 67.7/88.4;
-  if(kind==="user"){ const u=logoUserImg(); return u && u.img.height ? u.img.width/u.img.height : 1; }
+  if(kind==="user") return logoIconRatio();
   if(kind==="custom"){ const c=buildLogo(logoOpts(),100); return c.width/c.height; } return 0;
 }
-/* the uploaded image chosen as the logo (falls back to the first one) */
-function logoUserImg(){
-  const list=state.userImgs; if(!list.length) return null;
+/* the icon chosen as the logo: an uploaded image ("user:…") or a built-in asset.
+   Falls back to the first uploaded image when nothing valid is chosen. */
+const LOGO_ICONS = () => allDecos.concat(state.userImgs.map(u=>u.key));
+function logoIconKey(){
   const k=$("logoUser") ? $("logoUser").value : "";
-  return list.find(u=>u.key===k) || list[0];
+  return LOGO_ICONS().includes(k) ? k : (state.userImgs[0] ? state.userImgs[0].key : "");
+}
+function logoUserImg(){ const k=logoIconKey(); return k && k.startsWith("user:") ? state.userImgs.find(u=>u.key===k) || null : null; }
+function logoAsset(){ const k=logoIconKey(); return k && !k.startsWith("user:") && ASSETS[k] ? k : null; }
+/* is anything actually available to draw as an icon logo? */
+function hasLogoIcon(){ return !!(logoUserImg() || logoAsset()); }
+/* the drawn size ratio of the chosen icon */
+function logoIconRatio(){
+  const a=logoAsset(); if(a) return ratioOf(a);
+  const u=logoUserImg(); return u && u.img.height ? u.img.width/u.img.height : 1;
 }
 async function drawLogo(ctx,x,y,h,col,align="left"){
   const kind=logoKind(); if(kind==="none") return null;
@@ -683,7 +696,11 @@ async function drawLogo(ctx,x,y,h,col,align="left"){
   const w=h*logoRatio(kind), dx= align==="right"? x-w : align==="center"? x-w/2 : x;
   ctx.save(); ctx.translate(dx+w/2,y+h/2); ctx.scale(pulse,pulse); ctx.translate(-w/2,-h/2);
   SUP++;
-  if(kind==="user"){ const u=logoUserImg(); if(u) drawImgFit(ctx,u.img,0,0,w,h,"center"); }
+  if(kind==="user"){
+    const a=logoAsset(), u=logoUserImg();
+    if(a) await drawAsset(ctx,a,0,0,w,h,col,c);
+    else if(u) drawImgFit(ctx,u.img,0,0,w,h,"center");
+  }
   else if(kind==="custom"){ const o={...logoOpts(), color:c, capColor:c, bg:null}; ctx.drawImage(buildLogo(o,Math.ceil(h*1.5)),0,0,w,h); }
   else await drawAsset(ctx, kind==="text"?"Logos/40C3_LogoText_A.svg":"Logos/40C3_Logo_A.svg",0,0,w,h,col,c);
   SUP--; ctx.restore(); addBox(dx,y,w,h); return {w,h,x:dx};
@@ -691,7 +708,7 @@ async function drawLogo(ctx,x,y,h,col,align="left"){
 /* the official logo only exists in the 14 palette colors (style guide › Logos):
    a color outside the palette falls back to A or B, whichever reads better on the background */
 function logoHex(h,col){ if(isOfficial(h)) return h; return contrast(P.A,col.bg)>=contrast(P.B,col.bg)?P.A:P.B; }
-function logoKind(){ if(!shown("logo")) return "none"; const k=$("logo").value; return k==="user" && !logoUserImg() ? "none" : k; }
+function logoKind(){ if(!shown("logo")) return "none"; const k=$("logo").value; return k==="user" && !hasLogoIcon() ? "none" : k; }
 function logoSize(h){ const k=logoKind(); if(k==="none") return {w:0,h:0}; const hh=h*(+$("lsize").value/100); return {w:hh*logoRatio(k),h:hh}; }
 /* ================= Text values ================= */
 function T(){
