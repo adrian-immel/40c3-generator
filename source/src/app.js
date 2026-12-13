@@ -421,7 +421,7 @@ function addUserImage(f){
     const key="user:"+Date.now()+Math.floor(Math.random()*1e4); state.userImgs.push({key,img,src});
     state.decos.unshift(key); if(+$("dcount").value===0) $("dcount").value=1; delete state.hidden.decos; delete state.hidden.avatar;
     $("decoCat").value="user"; drawDecoGrid(); drawElList(); updLogoHint(); render(); save();
-    toast("Image added. You can now also use it as your logo (Logo \u203a One of my uploaded images).");
+    toast("Image added. You can now also use it as your logo (Logo \u203a Icons).");
   });
   r.readAsDataURL(f);
 }
@@ -484,7 +484,7 @@ function drawLogoPick(){
   const cur=logoUserImg();
   if(cur && $("logoUser").value!==cur.key) $("logoUser").value=cur.key;
   list.forEach(u=>{
-    const b=document.createElement("button"); b.type="button"; b.title="Use this image as the logo";
+    const b=document.createElement("button"); b.type="button"; b.title="Use this icon as the logo";
     const on=cur && u.key===cur.key; b.classList.toggle("on",!!on); b.setAttribute("aria-pressed",!!on);
     const im=document.createElement("img"); im.alt=""; im.src=u.src; b.appendChild(im);
     b.onclick=()=>{ $("logoUser").value=u.key; $("logo").value="user"; drawLogoPick(); render(); save(); };
