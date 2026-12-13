@@ -175,13 +175,19 @@ CITIZENS</textarea>
   <details class="sec" id="secLogo"><summary>Logo</summary>
     <div class="row">
       <div><label for="logo">Logo</label>
-        <select autocomplete="off" id="logo"><option value="icon">Official logo</option><option value="text">Logo + MODEL_CITIZENS</option><option value="custom">My cube logo</option><option value="none">None</option></select></div>
+        <select autocomplete="off" id="logo"><option value="icon">Official logo</option><option value="text">Logo + MODEL_CITIZENS</option><option value="custom">My cube logo</option><option value="user">One of my uploaded images</option><option value="none">None</option></select></div>
       <div><label for="logoCol">Color</label>
         <select autocomplete="off" id="logoCol"><option value="ink">Text color</option><option value="acc">Accent color</option></select></div>
     </div>
     <label for="lsize">Size</label><input autocomplete="off" type="range" id="lsize" min="50" max="170" value="100">
     <div class="hint">The official logo is never redrawn: only its color changes, and only to a color of the palette (as on the guide's Logos page).</div>
     <div class="hint" id="lgCustomHint" hidden>Design your cube with the <button type="button" class="link" id="goLogoTpl">Logo template</button>, then come back.</div>
+    <input autocomplete="off" type="hidden" id="logoUser" value="">
+    <div id="logoPickBox" hidden>
+      <div class="decos" id="logoPick" aria-label="Pick one of your images as the logo"></div>
+      <div class="hint" id="logoPickEmpty" hidden>Nothing uploaded yet: go to <strong>Icons › Add icons</strong> and add a PNG or SVG first.</div>
+      <div class="hint">Your image is used as it is and keeps its own colors.</div>
+    </div>
   </details>
 
   <details class="sec" id="secType"><summary>Typography</summary>
@@ -236,7 +242,7 @@ CITIZENS</textarea>
   <section class="blk"><h2>Add icons</h2>
     <select autocomplete="off" id="decoCat" aria-label="Category" style="margin-bottom:6px"></select>
     <div class="decos" id="decos"></div>
-    <label for="upload">Add your own image</label><input autocomplete="off" type="file" id="upload" accept="image/png,image/svg+xml,image/jpeg,image/webp,image/gif,.png,.svg">
+    <label class="btn filebtn" for="upload">＋ Add your own image</label><input autocomplete="off" type="file" id="upload" class="fileinput" accept="image/png,image/svg+xml,image/jpeg,image/webp,image/gif,.png,.svg">
     <div class="hint">PNG or SVG works best (JPG, WebP and GIF work too). You can also drop or paste an image on the preview. It stays on your computer.</div>
   </section>
   </div>

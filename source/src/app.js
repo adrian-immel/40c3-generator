@@ -67,7 +67,7 @@ const nice = k => k.split("/").pop().replace(/\.svg$/,"").replace(/^(Icon_|Box_|
 const DEFAULT_DECOS = ["Icons_Deco/Chaosknoten.svg","Icons_Deco/Icon_Smiley.svg","Icons_Deco/Star.svg","Citizens/Adam.svg","Icons_Deco/Icon_Blinkenheart.svg","Icons_Deco/Icon_Cat.svg"];
 const FIELDS = ["format","cw","ch","kicker","title","subtitle","body","tag","tag2","footer","align","caps","underline","tsize","bsize",
   "logo","logoCol","lsize","pattern","texture","popac","pscale","frame","dcount","dsize","dtint","dframe","dur","fps","gscale",
-  "lgLeft","lgRight","lgFont","lgStyle","lgGap","lgEye","lgRays","lgCap","lgLayout","lgCapSize","lgColSrc","arrowDir","arrowStyle","lgTransp","lgSize"];
+  "lgLeft","lgRight","lgFont","lgStyle","lgGap","lgEye","lgRays","lgCap","lgLayout","lgCapSize","lgColSrc","arrowDir","arrowStyle","lgTransp","lgSize","logoUser"];
 const DEFAULTS = {};
 function htmlDefault(e){
   if(e.type==="checkbox") return e.defaultChecked;
@@ -135,8 +135,9 @@ function setTpl(v){
   if(!TPL_ELS[v]) v="talk";
   state.tpl=v; sel=null; document.querySelectorAll("#tpl button").forEach(x=>x.classList.toggle("on",x.dataset.v===v));
   const isLogo=v==="logo";
-  ["secText","secElements","secType","secDeco","secBg","secLogo"].forEach(id=>$(id).hidden=isLogo);
+  ["secText","secElements","secType","secDeco","secBg"].forEach(id=>$(id).hidden=isLogo);
   $("secLogoMaker").hidden=!isLogo;
+  if(isLogo) $("secLogo").hidden=false;   // lets the logo template use an uploaded image too
   $("tabBtn-icons").hidden=isLogo; if(isLogo && !$("tab-icons").hidden) setTab("content");
   // only show the text fields this template actually uses
   const used=new Set(TPL_ELS[v].flatMap(k=>EL_FIELDS[k]||[]));
@@ -240,7 +241,7 @@ function surprise(){
   ["tsize","bsize","lsize","dsize","dcount","popac","pscale","dtint","underline","caps","align"].forEach(id=>{ const e=$(id); if(e.type==="checkbox") e.checked=DEFAULTS[id]; else e.value=DEFAULTS[id]; });
   $("texture").value=""; $("frame").value= Math.random()<.25 ? "corners" : "";
   $("pattern").value = state.tpl==="poster" || Math.random()<.35 ? pick(patterns.filter(p=>!/Lime|Mouse/.test(p))) : "";
-  if($("logo").value==="none"||$("logo").value==="custom") $("logo").value="icon";
+  if($("logo").value==="none"||$("logo").value==="custom"||($("logo").value==="user"&&!logoUserImg())) $("logo").value="icon";
   $("logoCol").value = Math.random()<.7 ? "ink" : "acc";
   shuffleDecos(allDecos.filter(k=>/^Icons_Deco\/(Icon_|Star|Square|Chaosknoten)|^Citizens\/(Adam|Barbara|bip)/.test(k)));
   drawDecoGrid(); render(); save();
@@ -296,6 +297,7 @@ function restore(s){
   state.fx = s.fx && typeof s.fx==="object" ? s.fx : {}; document.querySelectorAll("#fxList input").forEach(c=>c.checked=!!state.fx[c.dataset.fx]);
   state.hidden = s.hidden && typeof s.hidden==="object" ? s.hidden : {};
   state.offsets = s.offsets && typeof s.offsets==="object" ? s.offsets : {};
+  if($("logo").value==="user" && !logoUserImg()) $("logo").value="icon";
   setTpl(s.tpl||"talk");
   $("customSize").hidden=$("format").value!=="custom"; $("durV").textContent=$("dur").value; updPrintHint();
   drawDecoGrid();
@@ -328,6 +330,7 @@ function resetAll(){
   $("decoCat").selectedIndex=0;
   state.col=colOf(THEMES[0]); state.theme=0; markTheme(0); syncColorInputs();
   state.decos=DEFAULT_DECOS.filter(k=>ASSETS[k]); state.userImgs=[]; state.fx={}; state.hidden={}; state.offsets={};
+  $("logoUser").value="";
   document.querySelectorAll("#fxList input").forEach(c=>c.checked=false);
   sel=null; hover=null;
   document.querySelectorAll("aside details").forEach(d=>d.open=d.hasAttribute("data-default-open"));
@@ -354,7 +357,11 @@ function reveal(id){
 /* which control edits which element */
 const FIELD_FOR={title:"title",subtitle:"subtitle",kicker:"kicker",body:"body",labels:"tag",footer:"footer",band:"kicker",quote:"title",
   bracket:"body",decos:"decos",avatar:"decos",pattern:"pattern",rulers:"elList",arrow:"arrowDir"};
-function editEl(k){ if(k==="logo") reveal(state.tpl==="logo"||$("logo").value==="custom"?"lgLeft":"logo"); else reveal(FIELD_FOR[k]||"elList"); }
+function editEl(k){
+  if(k==="logo"){ const v=$("logo").value;
+    reveal(state.tpl==="logo"||v==="custom" ? "lgLeft" : v==="user" ? "logoPickBox" : "logo"); }
+  else reveal(FIELD_FOR[k]||"elList");
+}
 /* builds an <img> for an SVG file: explicit width/height so every browser can draw it on a canvas.
    SVGs without a viewBox get one from width/height (or a square). */
 function prepareUserSVG(svg){
@@ -413,7 +420,8 @@ function addUserImage(f){
   r.onload=()=>readUserImage(f,r.result,(img,src)=>{
     const key="user:"+Date.now()+Math.floor(Math.random()*1e4); state.userImgs.push({key,img,src});
     state.decos.unshift(key); if(+$("dcount").value===0) $("dcount").value=1; delete state.hidden.decos; delete state.hidden.avatar;
-    $("decoCat").value="user"; drawDecoGrid(); drawElList(); render(); save(); toast("Image added to your decorations.");
+    $("decoCat").value="user"; drawDecoGrid(); drawElList(); updLogoHint(); render(); save();
+    toast("Image added. You can now also use it as your logo (Logo \u203a One of my uploaded images).");
   });
   r.readAsDataURL(f);
 }
@@ -456,7 +464,33 @@ function initTabs(){
   setTab(ui.tab||"content");
 }
 function updPrintHint(){ $("printHint").hidden=!/^(2480|3508|1063)/.test($("format").value); }
-function updLogoHint(){ $("lgCustomHint").hidden=$("logo").value!=="custom"; }
+function updLogoHint(){
+  const v=$("logo").value;
+  $("lgCustomHint").hidden=v!=="custom";
+  const box=$("logoPickBox"); box.hidden=v!=="user";
+  if(v==="user") drawLogoPick();
+  const mk=document.querySelector("#secLogoMaker h2");
+  if(mk) mk.textContent = v==="user" ? "Your logo" : "Your cube logo";
+  // the cube-maker controls make no sense for an uploaded image
+  document.querySelectorAll("#secLogoMaker .row,#secLogoMaker > label,#secLogoMaker > textarea,#secLogoMaker .more")
+    .forEach(e=>{ e.hidden = v==="user"; });
+}
+/* grid of uploaded images: click one to use it as the logo */
+function drawLogoPick(){
+  const g=$("logoPick"), empty=$("logoPickEmpty");
+  g.innerHTML="";
+  const list=state.userImgs;
+  empty.hidden=!!list.length;
+  const cur=logoUserImg();
+  if(cur && $("logoUser").value!==cur.key) $("logoUser").value=cur.key;
+  list.forEach(u=>{
+    const b=document.createElement("button"); b.type="button"; b.title="Use this image as the logo";
+    const on=cur && u.key===cur.key; b.classList.toggle("on",!!on); b.setAttribute("aria-pressed",!!on);
+    const im=document.createElement("img"); im.alt=""; im.src=u.src; b.appendChild(im);
+    b.onclick=()=>{ $("logoUser").value=u.key; $("logo").value="user"; drawLogoPick(); render(); save(); };
+    g.appendChild(b);
+  });
+}
 
 /* ================= Elements: hit boxes, offsets, dragging ================= */
 let CUR=null, CUROFF={x:0,y:0}, BOXES={}, CW=1, CH=1, SUP=0;
@@ -632,7 +666,14 @@ async function decoBox(ctx,name,x,y,size,col,outline,i=0){
 /* logo: returns its drawn width for a given height */
 function logoRatio(kind){
   if(kind==="text") return 138/71.1; if(kind==="icon") return 67.7/88.4;
+  if(kind==="user"){ const u=logoUserImg(); return u && u.img.height ? u.img.width/u.img.height : 1; }
   if(kind==="custom"){ const c=buildLogo(logoOpts(),100); return c.width/c.height; } return 0;
+}
+/* the uploaded image chosen as the logo (falls back to the first one) */
+function logoUserImg(){
+  const list=state.userImgs; if(!list.length) return null;
+  const k=$("logoUser") ? $("logoUser").value : "";
+  return list.find(u=>u.key===k) || list[0];
 }
 async function drawLogo(ctx,x,y,h,col,align="left"){
   const kind=logoKind(); if(kind==="none") return null;
@@ -642,14 +683,15 @@ async function drawLogo(ctx,x,y,h,col,align="left"){
   const w=h*logoRatio(kind), dx= align==="right"? x-w : align==="center"? x-w/2 : x;
   ctx.save(); ctx.translate(dx+w/2,y+h/2); ctx.scale(pulse,pulse); ctx.translate(-w/2,-h/2);
   SUP++;
-  if(kind==="custom"){ const o={...logoOpts(), color:c, capColor:c, bg:null}; ctx.drawImage(buildLogo(o,Math.ceil(h*1.5)),0,0,w,h); }
+  if(kind==="user"){ const u=logoUserImg(); if(u) drawImgFit(ctx,u.img,0,0,w,h,"center"); }
+  else if(kind==="custom"){ const o={...logoOpts(), color:c, capColor:c, bg:null}; ctx.drawImage(buildLogo(o,Math.ceil(h*1.5)),0,0,w,h); }
   else await drawAsset(ctx, kind==="text"?"Logos/40C3_LogoText_A.svg":"Logos/40C3_Logo_A.svg",0,0,w,h,col,c);
   SUP--; ctx.restore(); addBox(dx,y,w,h); return {w,h,x:dx};
 }
 /* the official logo only exists in the 14 palette colors (style guide › Logos):
    a color outside the palette falls back to A or B, whichever reads better on the background */
 function logoHex(h,col){ if(isOfficial(h)) return h; return contrast(P.A,col.bg)>=contrast(P.B,col.bg)?P.A:P.B; }
-function logoKind(){ return shown("logo") ? $("logo").value : "none"; }
+function logoKind(){ if(!shown("logo")) return "none"; const k=$("logo").value; return k==="user" && !logoUserImg() ? "none" : k; }
 function logoSize(h){ const k=logoKind(); if(k==="none") return {w:0,h:0}; const hh=h*(+$("lsize").value/100); return {w:hh*logoRatio(k),h:hh}; }
 /* ================= Text values ================= */
 function T(){
@@ -1091,7 +1133,7 @@ function chaos(){
   set("texture",pick(["grid","dots","lines","zeros",""])); set("frame",pick(["border","double","corners","ruler",""]));
   set("pattern",pick(patterns)); set("popac",Math.round(15+r()*70)); set("pscale",Math.round(50+r()*190));
   set("dtint",pick(["auto","acc","ink"])); set("dcount",Math.round(3+r()*5)); set("dsize",Math.round(60+r()*90));
-  set("logo",pick(["icon","text","custom"])); set("logoCol",pick(["ink","acc"])); set("lsize",Math.round(60+r()*110));
+  set("logo",pick(state.userImgs.length?["icon","text","custom","user"]:["icon","text","custom"])); set("logoCol",pick(["ink","acc"])); set("lsize",Math.round(60+r()*110));
   set("lgEye",pick(["eye","pupil","dot","diamond","star","x","heart"])); set("lgRays",pick(["0","1","3","5"]));
   set("lgStyle",pick(["solid","stencil","outline"])); set("lgFont",pick(["jersey","hackb"]));
   set("arrowDir",pick(Object.keys(ARROW_ANGLE))); set("arrowStyle",pick(["solid","outline","pixel","box"]));
@@ -1118,12 +1160,16 @@ async function tplLogo(ctx,W,H,col){
   const fitMode=$("format").value==="fit";
   const m = fitMode ? 0 : Math.min(W,H)*0.12;
   const o={...logoOpts(), ...logoColors(col), bg:null};
-  const ratio=(()=>{ const c=buildLogo(o,100); return c.width/c.height; })();
+  // an uploaded image is drawn as-is; otherwise the cube maker builds the logo
+  const up = $("logo").value==="user" ? logoUserImg() : null;
+  const ratio = up && up.img.height ? up.img.width/up.img.height : (()=>{ const c=buildLogo(o,100); return c.width/c.height; })();
   let h=H-2*m, w=h*ratio; if(w>W-2*m){ w=W-2*m; h=w/ratio; }
   const pulse = FX.pulse ? 1+Math.sin(FX.t*Math.PI*2)*0.06 : 1;
   await el(ctx,"logo",()=>{
     ctx.save(); ctx.translate(W/2,H/2); ctx.scale(pulse,pulse);
-    ctx.drawImage(buildLogo(o,Math.ceil(h)),-w/2,-h/2,w,h); ctx.restore(); addBox(W/2-w/2,H/2-h/2,w,h);
+    if(up) drawImgFit(ctx,up.img,-w/2,-h/2,w,h,"center");
+    else ctx.drawImage(buildLogo(o,Math.ceil(h)),-w/2,-h/2,w,h);
+    ctx.restore(); addBox(W/2-w/2,H/2-h/2,w,h);
   });
 }
 
