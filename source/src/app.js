@@ -1177,14 +1177,17 @@ async function tplLogo(ctx,W,H,col){
   const fitMode=$("format").value==="fit";
   const m = fitMode ? 0 : Math.min(W,H)*0.12;
   const o={...logoOpts(), ...logoColors(col), bg:null};
-  // an uploaded image is drawn as-is; otherwise the cube maker builds the logo
-  const up = $("logo").value==="user" ? logoUserImg() : null;
-  const ratio = up && up.img.height ? up.img.width/up.img.height : (()=>{ const c=buildLogo(o,100); return c.width/c.height; })();
-  let h=H-2*m, w=h*ratio; if(w>W-2*m){ w=W-2*m; h=w/ratio; }
+  // an icon (yours or the style guide's) is drawn as is; otherwise the cube maker builds the logo
+  const icon = $("logo").value==="user" && hasLogoIcon();
+  const ratio = icon ? logoIconRatio() : (()=>{ const c=buildLogo(o,100); return c.width/c.height; })();
+  // "Size" scales the logo for every kind, exactly like on the other templates
+  const scale = +$("lsize").value/100;
+  let h=(H-2*m)*scale, w=h*ratio;
+  if(w>(W-2*m)*scale){ w=(W-2*m)*scale; h=w/ratio; }
   const pulse = FX.pulse ? 1+Math.sin(FX.t*Math.PI*2)*0.06 : 1;
-  await el(ctx,"logo",()=>{
+  await el(ctx,"logo",async ()=>{
     ctx.save(); ctx.translate(W/2,H/2); ctx.scale(pulse,pulse);
-    if(up) drawImgFit(ctx,up.img,-w/2,-h/2,w,h,"center");
+    if(icon) await drawAsset(ctx, logoIconKey(), -w/2,-h/2,w,h, col, logoHex($("logoCol").value==="acc" ? col.acc : col.ink, col));
     else ctx.drawImage(buildLogo(o,Math.ceil(h)),-w/2,-h/2,w,h);
     ctx.restore(); addBox(W/2-w/2,H/2-h/2,w,h);
   });
